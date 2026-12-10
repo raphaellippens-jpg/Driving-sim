@@ -14,7 +14,7 @@ function svgEl(tag,attrs={},txt=""){const el=document.createElementNS(NS,tag);Ob
 function drawGauge(tickId,labelId,max,step,redFrom){
  const ticks=$(tickId),labels=$(labelId);ticks.replaceChildren();labels.replaceChildren();
  for(let value=0;value<=max+.001;value+=step){
-  const a=(-135+270*value/max)*Math.PI/180,major=Math.abs(value/step%2)<.01;
+  const a=(135+270*value/max)*Math.PI/180,major=Math.abs(value/step%2)<.01;
   const r1=133,r2=major?116:123,x1=160+Math.cos(a)*r1,y1=160+Math.sin(a)*r1,x2=160+Math.cos(a)*r2,y2=160+Math.sin(a)*r2;
   ticks.appendChild(svgEl("line",{x1,y1,x2,y2,class:"gauge-tick"+(major?" major":"")+(value>=redFrom?" red":"")}));
   if(major){const tx=160+Math.cos(a)*96,ty=160+Math.sin(a)*96+5;labels.appendChild(svgEl("text",{x:tx,y:ty,class:"gauge-number"},String(Math.round(value))));}
@@ -30,12 +30,7 @@ function gearRatios(){
  const n=engine.gears;
  if(n===1)return [3.20];
  const first=engine.fuelType==="Diesel"?3.45:3.60;
- const last=n>=8?.82:.72;
- return Array.from({length:n},(_,i)=>first*Math.pow(last/first,i/(n-1)));
-}
-function gearRatios(){
- const n=engine.gears;if(n===1)return [3.15];
- const first=engine.fuelType==="Diesel"?3.25:3.6,last=n>=8?.52:.62;
+ const last=n>=8?.68:.62;
  return Array.from({length:n},(_,i)=>first*Math.pow(last/first,i/(n-1)));
 }
 function gearRatio(g){return g>0?gearRatios()[g-1]:0;}
@@ -65,19 +60,37 @@ document.querySelectorAll(".pedal-unit").forEach(card=>{
 });
 
 function buildGate(){
- const rails=$("shiftRails"),grid=$("gearGrid");rails.replaceChildren();grid.replaceChildren();
- const cols=Math.ceil((engine.gears+1)/2);grid.style.gridTemplateColumns=`repeat(${cols},1fr)`;
+ const rails=$("shiftRails"),grid=$("gearGrid");
+ rails.replaceChildren();grid.replaceChildren();
+ const cols=Math.ceil((engine.gears+1)/2);
+ grid.style.gridTemplateColumns=`repeat(${cols},1fr)`;
+ grid.style.gridTemplateRows="1fr 1fr";
+ grid.style.gridAutoFlow="column";
  shiftPositions={N:{x:50,y:50}};
  for(let col=0;col<cols;col++){
-  const a=col*2+1,b=col*2+2,top=a<=engine.gears?String(a):"",bottom=b<=engine.gears?String(b):(col===cols-1?"R":"");
-  const t=document.createElement("div");t.className="gear-slot"+(!top?" empty":"");t.textContent=top;
-  const d=document.createElement("div");d.className="gear-slot bottom"+(!bottom?" empty":"");d.textContent=bottom;grid.append(t,d);
-  const x=(col+.5)*100/cols;if(top)shiftPositions[top]={x,y:22};if(bottom)shiftPositions[bottom]={x,y:78};
+  const topGear=1+2*col;
+  const bottomGear=2+2*col;
+  const topLabel=topGear<=engine.gears?String(topGear):"";
+  const bottomLabel=bottomGear<=engine.gears?String(bottomGear):(col===cols-1?"R":"");
+  const top=document.createElement("div");
+  top.className="gear-slot"+(!topLabel?" empty":"");
+  top.textContent=topLabel;
+  const bottom=document.createElement("div");
+  bottom.className="gear-slot bottom"+(!bottomLabel?" empty":"");
+  bottom.textContent=bottomLabel;
+  grid.append(top,bottom);
+  const x=(col+.5)*100/cols;
+  if(topLabel)shiftPositions[topLabel]={x,y:22};
+  if(bottomLabel)shiftPositions[bottomLabel]={x,y:78};
  }
- const svg=svgEl("svg",{viewBox:"0 0 400 218",preserveAspectRatio:"none"}),paths=[];
+ const svg=svgEl("svg",{viewBox:"0 0 400 218",preserveAspectRatio:"none"});
+ const paths=[];
  for(let col=0;col<cols;col++)paths.push(`M ${(col+.5)*400/cols} 48 V 170`);
- paths.push("M 24 109 H 376");svg.appendChild(svgEl("path",{d:paths.join(" "),class:"rail-path"}));rails.appendChild(svg);
- $("shifterPattern").textContent=`${engine.gears}-SPEED H-PATTERN`;positionShifter();
+ paths.push("M 24 109 H 376");
+ svg.appendChild(svgEl("path",{d:paths.join(" "),class:"rail-path"}));
+ rails.appendChild(svg);
+ $("shifterPattern").textContent=`${engine.gears}-SPEED H-PATTERN`;
+ positionShifter();
 }
 function positionShifter(){
  const key=gear===-1?"N":gear===0?"R":String(gear),p=shiftPositions[key]||shiftPositions.N;
@@ -91,35 +104,67 @@ function projectToHPath(clientX,clientY){
  const hx=clamp(x,4,96),hd=Math.hypot((x-hx)*.9,y-50);if(hd<best.d)best={x:hx,y:50,d:hd};
  return best;
 }
-function nearestGate(clientX,clientY){
- const r=$("shifterFrame").getBoundingClientRect(),x=(clientX-r.left)/r.width*100,y=(clientY-r.top)/r.height*100;
+function nearestGateAtPosition(x,y){
  let best="N",dist=Infinity;
- for(const [key,p] of Object.entries(shiftPositions)){const d=Math.hypot((p.x-x)*.9,(p.y-y)*.9);if(d<dist){dist=d;best=key;}}
- return dist<25?best:null;
+ for(const [key,p] of Object.entries(shiftPositions)){
+  const d=Math.hypot((p.x-x)*.9,(p.y-y)*.9);
+  if(d<dist){dist=d;best=key;}
+ }
+ return dist<27?best:null;
 }
 function setGear(next){
  if(next===gear)return true;
- if(pedalValues.clutch<75){$("shifterInstruction").textContent="Press the clutch at least 75% before changing gear.";positionShifter();return false;}
+ if(pedalValues.clutch<75){$("shifterInstruction").textContent="SHIFT BLOCKED — press the clutch at least 75%."; $("clutchRequired").textContent="CLUTCH NOT PRESSED"; positionShifter(); return false;}
  if(next===0&&speed>1){$("shifterInstruction").textContent="Stop before selecting reverse.";positionShifter();return false;}
  if(next>maxGear())return false;
  if(next>0&&gear>0){
   const predicted=rpm*gearRatio(next)/gearRatio(gear);
   if(predicted>engine.redline*1.08){engineDamage=clamp(engineDamage+(predicted-engine.redline)/engine.redline*18,0,100);$("engineWarning").classList.remove("hidden");$("engineWarning").textContent="DOWNSHIFT OVER-REV — ENGINE DAMAGE";}
  }
- gear=next;stalled=false;updateGearUI();return true;
+ gear=next;stalled=false;updateGearUI();$("clutchRequired").textContent="CLUTCH REQUIRED";return true;
 }
 function updateGearUI(){
  const g=gearLabel();["currentGear","teleGear","buttonGear"].forEach(id=>$(id).textContent=g);
- $("shifterInstruction").textContent=g==="N"?"N · Neutral — move sideways, then into a gear lane.":g==="R"?"R · Reverse selected.":`${g} · ${ordinal(gear)} gear selected.`;
+ $("shifterInstruction").textContent=g==="N"?"N · Neutral — move sideways, then forward for odd gears or backward for even gears.":g==="R"?"R · Reverse selected.":`${g} · ${ordinal(gear)} gear selected.`;
  positionShifter();
 }
-$("shifterStick").addEventListener("pointerdown",e=>{draggingShifter=true;shifterPointer=e.pointerId;$("shifterStick").classList.add("dragging");$("shifterStick").setPointerCapture(e.pointerId);});
-$("shifterStick").addEventListener("pointermove",e=>{if(!draggingShifter||e.pointerId!==shifterPointer)return;const p=projectToHPath(e.clientX,e.clientY);$("shifterStick").style.left=`calc(${p.x}% - 30px)`;$("shifterStick").style.top=`calc(${p.y}% - 30px)`;});
-$("shifterStick").addEventListener("pointerup",e=>{
- if(!draggingShifter||e.pointerId!==shifterPointer)return;draggingShifter=false;$("shifterStick").classList.remove("dragging");
- const found=nearestGate(e.clientX,e.clientY);if(found!==null)setGear(found==="N"?-1:found==="R"?0:Number(found));else positionShifter();shifterPointer=null;
+$("shifterStick").addEventListener("pointerdown",e=>{
+ e.preventDefault();
+ draggingShifter=true;
+ shifterPointer=e.pointerId;
+ $("shifterStick").classList.add("dragging");
+ $("shifterStick").setPointerCapture(e.pointerId);
 });
-$("shifterStick").addEventListener("pointercancel",()=>{draggingShifter=false;shifterPointer=null;$("shifterStick").classList.remove("dragging");positionShifter();});
+$("shifterStick").addEventListener("pointermove",e=>{
+ if(!draggingShifter||e.pointerId!==shifterPointer)return;
+ const p=projectToHPath(e.clientX,e.clientY);
+ $("shifterStick").style.left=`calc(${p.x}% - 30px)`;
+ $("shifterStick").style.top=`calc(${p.y}% - 30px)`;
+});
+function finishShifterDrag(e){
+ if(!draggingShifter||e.pointerId!==shifterPointer)return;
+ draggingShifter=false;
+ $("shifterStick").classList.remove("dragging");
+ const rect=$("shifterFrame").getBoundingClientRect();
+ const x=clamp((e.clientX-rect.left)/rect.width*100,0,100);
+ const y=clamp((e.clientY-rect.top)/rect.height*100,0,100);
+ const projected=projectToHPath(e.clientX,e.clientY);
+ const found=nearestGateAtPosition(projected.x,projected.y);
+ if(found!==null){
+  const next=found==="N"?-1:found==="R"?0:Number(found);
+  setGear(next);
+ }else{
+  positionShifter();
+ }
+ shifterPointer=null;
+}
+$("shifterStick").addEventListener("pointerup",finishShifterDrag);
+$("shifterStick").addEventListener("pointercancel",e=>{
+ if(e.pointerId!==shifterPointer)return;
+ draggingShifter=false;shifterPointer=null;
+ $("shifterStick").classList.remove("dragging");
+ positionShifter();
+});
 $("shifterStick").addEventListener("keydown",e=>{if(e.key==="ArrowUp")setGear(Math.min(maxGear(),gear+1));if(e.key==="ArrowDown")setGear(Math.max(-1,gear-1));if(e.key==="ArrowLeft")setGear(Math.max(-1,gear-2));if(e.key==="ArrowRight")setGear(Math.min(maxGear(),gear+2));});
 
 function applyEngine(c){
@@ -186,8 +231,10 @@ function simulate(now){
   if(rpm>engine.redline){engineDamage=clamp(engineDamage+(rpm-engine.redline)/engine.redline*dt*3,0,100);$("engineWarning").classList.remove("hidden");$("engineWarning").textContent="OVER-REV — ENGINE DAMAGE INCREASING";torque=0;}
  }
  if(rpm>=engine.redline){
-  rpm=engine.redline;torque=0;$("engineWarning").classList.remove("hidden");$("engineWarning").textContent="REV LIMITER — SHIFT UP";engineTemp+=.35*dt;
- }else if(engineDamage<1&&!stalled){$("engineWarning").classList.add("hidden");}
+  rpm=engine.redline;
+  torque=0;
+  engineTemp+=.35*dt;
+ }
  const load=throttle*(rpm/Math.max(1,engine.redline));
  // A working radiator/thermostat regulates coolant around 88–96°C in normal driving.
  const targetEngine=90+load*24+(engineDamage*.08);
@@ -197,10 +244,13 @@ function simulate(now){
  coolant+=(targetCoolant-coolant)*(1-Math.exp(-dt/34));
  oilTemp+=(targetOil-oilTemp)*(1-Math.exp(-dt/42));
  oilPressure=clamp(1.15+(rpm/1000)*.58-(oilTemp-90)*.008-engineDamage*.012,.45,6.2);
- if(coolant>108||oilTemp>135){
-  $("engineWarning").classList.remove("hidden");
-  $("engineWarning").textContent=coolant>108?"COOLANT OVERHEATING":"ENGINE OIL OVERHEATING";
- }else if(engineDamage<1&&rpm<engine.redline){$("engineWarning").classList.add("hidden");}
+ let warningText="";
+ if(coolant>108)warningText="COOLANT OVERHEATING";
+ else if(oilTemp>135)warningText="ENGINE OIL OVERHEATING";
+ else if(rpm>=engine.redline*.995)warningText="REV LIMITER ACTIVE";
+ else if(engineDamage>1)warningText="ENGINE DAMAGE DETECTED";
+ $("engineWarning").textContent=warningText;
+ $("engineWarning").classList.toggle("hidden",!warningText);
  odo+=speed*dt/3600;
  setNeedle("speedNeedle",speed,320);setNeedle("rpmNeedle",rpm,engine.redline);
  $("digitalSpeed").textContent=Math.round(speed);$("teleSpeed").textContent=Math.round(speed);$("teleRpm").textContent=Math.round(rpm).toLocaleString();

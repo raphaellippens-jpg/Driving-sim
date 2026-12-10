@@ -82,3 +82,111 @@ dialog{width:min(440px,calc(100% - 28px));background:#151b23;color:#f1f4f7;borde
 }
 .engine-panel .telemetry-panel .section-title{margin-bottom:8px}
 .engine-panel .telemetry-panel .telemetry-row{padding:9px 2px}
+
+
+/* V5 layout: pedals live in the lower-right thumb zone; shifter stays on the left. */
+.controls-panel{
+  grid-template-columns:minmax(0,1fr);
+  display:block;
+}
+.controls-panel .shifter-section{width:100%}
+.controls-panel .shifter-frame{height:250px}
+.pedals-thumb-panel{
+  padding:13px;
+  margin-top:0;
+  touch-action:pan-y;
+}
+.pedals-thumb-panel .pedals-section{width:100%;min-width:0}
+.pedals-thumb-panel .pedal-bank{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:9px;
+}
+.pedals-thumb-panel .pedal-unit{min-width:0}
+.pedals-thumb-panel .pedal-well{
+  height:158px;
+  min-height:158px;
+  touch-action:none;
+}
+.pedals-thumb-panel .pedal-plate{
+  width:78%;
+  height:70px;
+  touch-action:none;
+}
+.pedals-thumb-panel .pedal-label b{font-size:8px}
+.pedals-thumb-panel .pedal-label span{font-size:9px}
+.pedals-thumb-panel .pedal-help{line-height:1.45}
+.engine-panel .telemetry-panel{
+  display:block;
+  margin:14px 0 0;
+  padding:13px 0 0;
+  border:0;
+  border-top:1px solid #343c47;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+}
+.engine-panel .telemetry-panel .section-title{margin-bottom:7px}
+.engine-panel .telemetry-panel .telemetry-row{padding:9px 1px}
+@media(max-width:980px){
+  .controls-panel{display:block;grid-template-columns:1fr}
+  .controls-panel .shifter-frame{height:230px}
+}
+@media(max-width:700px){
+  .right-stack{display:flex;flex-direction:column}
+  .pedals-thumb-panel .pedal-well{height:142px;min-height:142px}
+}
+@media(max-width:520px){
+  .pedals-thumb-panel .pedal-well{height:130px;min-height:130px}
+  .controls-panel .shifter-frame{height:210px}
+}
+
+/* V6: true H-pattern numbering: 1-3-5-7 above, 2-4-6-R below. */
+.gear-grid{
+  grid-auto-flow:column !important;
+  grid-template-rows:1fr 1fr !important;
+  pointer-events:none;
+}
+.gear-slot{padding-top:39px !important}
+.gear-slot.bottom{padding:0 0 39px !important}
+
+/* Pedals are a separate panel at the bottom of the RIGHT dashboard column. */
+.right-stack .pedals-thumb-panel{
+  display:block;
+  width:100%;
+  margin:0;
+  padding:13px;
+  order:3;
+}
+.right-stack .pedals-thumb-panel .pedal-bank{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:10px;
+}
+.right-stack .pedals-thumb-panel .pedal-well{
+  height:172px;
+  min-height:172px;
+  touch-action:none;
+}
+.right-stack .pedals-thumb-panel .pedal-plate{
+  width:82%;
+  height:72px;
+}
+.right-stack .pedals-thumb-panel .pedal-label{
+  flex-wrap:wrap;
+}
+.right-stack .pedals-thumb-panel .pedal-label b{font-size:8px}
+.right-stack .pedals-thumb-panel .pedal-help{line-height:1.5}
+
+/* Larger grab target and no accidental page scrolling while moving the lever. */
+#shifterFrame{touch-action:none}
+#shifterStick{width:60px;height:60px;touch-action:none}
+#shifterStick .shift-ball{width:60px;height:60px}
+#shifterStick .stick-shaft{left:25px;top:31px;height:48px}
+.clutch-required{white-space:nowrap}
+@media(max-width:980px){
+  .right-stack .pedals-thumb-panel .pedal-well{height:150px;min-height:150px}
+}
+@media(max-width:700px){
+  .right-stack .pedals-thumb-panel .pedal-well{height:142px;min-height:142px}
+}
