@@ -54,3 +54,31 @@ dialog{width:min(440px,calc(100% - 28px));background:#151b23;color:#f1f4f7;borde
 /* Align the shift-ball centre and gear markings precisely with the H rails. */
 .gear-slot{padding-top:39px}
 .gear-slot.bottom{padding:0 0 39px}
+
+/* V3 ergonomics: keep all foot controls grouped at the lower-right thumb zone. */
+.controls-panel{
+  grid-template-columns:minmax(260px,.92fr) minmax(0,1.08fr);
+  grid-template-areas:"shifter pedals";
+}
+.controls-panel .shifter-section{grid-area:shifter}
+.controls-panel .pedals-section{grid-area:pedals}
+.controls-panel .pedal-bank{gap:9px}
+.controls-panel .pedal-well{height:190px}
+.controls-panel .pedal-unit{min-width:0}
+.controls-panel .pedal-plate{width:78%;height:76px}
+@media(max-width:850px){
+  .controls-panel{grid-template-columns:1fr;grid-template-areas:"pedals" "shifter"}
+  .controls-panel .pedal-well{height:150px}
+}
+
+/* V4: live telemetry is integrated into the Engine Profile/configuration panel. */
+.engine-panel .telemetry-panel{
+  margin-top:14px;
+  padding:14px 0 0;
+  border:0;
+  border-top:1px solid var(--line, #343b46);
+  background:transparent;
+  box-shadow:none;
+}
+.engine-panel .telemetry-panel .section-title{margin-bottom:8px}
+.engine-panel .telemetry-panel .telemetry-row{padding:9px 2px}

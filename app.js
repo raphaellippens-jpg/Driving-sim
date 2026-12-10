@@ -27,6 +27,13 @@ const gearLabel=()=>gear===-1?"N":gear===0?"R":String(gear);
 const maxGear=()=>engine.gears;
 function ordinal(n){return n===1?"1st":n===2?"2nd":n===3?"3rd":n+"th";}
 function gearRatios(){
+ const n=engine.gears;
+ if(n===1)return [3.20];
+ const first=engine.fuelType==="Diesel"?3.45:3.60;
+ const last=n>=8?.82:.72;
+ return Array.from({length:n},(_,i)=>first*Math.pow(last/first,i/(n-1)));
+}
+function gearRatios(){
  const n=engine.gears;if(n===1)return [3.15];
  const first=engine.fuelType==="Diesel"?3.25:3.6,last=n>=8?.52:.62;
  return Array.from({length:n},(_,i)=>first*Math.pow(last/first,i/(n-1)));
@@ -151,7 +158,10 @@ $("reset").addEventListener("click",resetVehicle);
 
 function torqueAt(r){
  const x=clamp(r/engine.redline,0,1);
- return engine.torque*(.55+.65*Math.sin(Math.min(1,x)*Math.PI*.72))*(1-engineDamage/140);
+ // Broad midrange torque plateau: an upshift should reduce RPM, not kill acceleration.
+ const low=0.76+0.24*clamp(x/.30,0,1);
+ const high=1.0-0.18*clamp((x-.62)/.38,0,1);
+ return engine.torque*Math.min(low,high)*(1-engineDamage/140);
 }
 function simulate(now){
  const dt=clamp((now-lastTick)/1000,.01,.08);lastTick=now;
@@ -166,9 +176,9 @@ function simulate(now){
  let torque=stalled?0:torqueAt(rpm),driveForce=0;
  if(gear>0&&!stalled&&rpm<engine.redline*1.015){
   const usable=throttle*(rpm>engine.redline*.985?.12:1);
-  driveForce=torque*usable*ratio*3.9*.88/.32*engagement;
+  driveForce=torque*usable*ratio*4.05*.90/.32*engagement;
  }else if(gear===0&&!stalled)driveForce=-torque*throttle*3*.88/.32*engagement;
- const rolling=120+speed*2.2,aero=.42*speed*speed,brakeForce=brake*engine.mass*8.5;
+ const rolling=95+speed*1.65,aero=.30*speed*speed,brakeForce=brake*engine.mass*8.5;
  const accel=(driveForce-Math.sign(speed||1)*(rolling+aero)-Math.sign(speed||1)*brakeForce)/engine.mass;
  speed=clamp(speed+accel*dt*3.6,0,320);
  if(gear>0&&!stalled&&engagement>.8){
@@ -178,12 +188,19 @@ function simulate(now){
  if(rpm>=engine.redline){
   rpm=engine.redline;torque=0;$("engineWarning").classList.remove("hidden");$("engineWarning").textContent="REV LIMITER — SHIFT UP";engineTemp+=.35*dt;
  }else if(engineDamage<1&&!stalled){$("engineWarning").classList.add("hidden");}
- const load=throttle*(rpm/Math.max(1,engine.redline)),heat=load*2.8+(rpm/Math.max(1,engine.redline))*.45,cooling=(coolant-82)*.035+speed*.0018;
- engineTemp=clamp(engineTemp+(heat-cooling)*dt,65,145);
- coolant=clamp(coolant+(engineTemp-coolant)*.012*dt*20,65,125);
- oilTemp=clamp(oilTemp+(engineTemp-oilTemp)*.003*dt*20+load*.25*dt,65,160);
- oilPressure=clamp(1+(rpm/1000)*.62-(oilTemp-90)*.012-engineDamage*.012,.35,6.2);
- if(coolant>112||oilTemp>140){$("engineWarning").classList.remove("hidden");$("engineWarning").textContent=coolant>112?"COOLANT OVERHEATING":"ENGINE OIL OVERHEATING";}
+ const load=throttle*(rpm/Math.max(1,engine.redline));
+ // A working radiator/thermostat regulates coolant around 88–96°C in normal driving.
+ const targetEngine=90+load*24+(engineDamage*.08);
+ const targetCoolant=88+load*8-Math.min(speed,140)*.025;
+ const targetOil=94+load*30;
+ engineTemp+=(targetEngine-engineTemp)*(1-Math.exp(-dt/24));
+ coolant+=(targetCoolant-coolant)*(1-Math.exp(-dt/34));
+ oilTemp+=(targetOil-oilTemp)*(1-Math.exp(-dt/42));
+ oilPressure=clamp(1.15+(rpm/1000)*.58-(oilTemp-90)*.008-engineDamage*.012,.45,6.2);
+ if(coolant>108||oilTemp>135){
+  $("engineWarning").classList.remove("hidden");
+  $("engineWarning").textContent=coolant>108?"COOLANT OVERHEATING":"ENGINE OIL OVERHEATING";
+ }else if(engineDamage<1&&rpm<engine.redline){$("engineWarning").classList.add("hidden");}
  odo+=speed*dt/3600;
  setNeedle("speedNeedle",speed,320);setNeedle("rpmNeedle",rpm,engine.redline);
  $("digitalSpeed").textContent=Math.round(speed);$("teleSpeed").textContent=Math.round(speed);$("teleRpm").textContent=Math.round(rpm).toLocaleString();
