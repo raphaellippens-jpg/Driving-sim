@@ -50,10 +50,10 @@
             <div class="current-gear" id="currentGear">N</div>
             <div class="gear-caption">CURRENT GEAR</div>
             <div class="vehicle-stats">
-              <div><span class="stat-icon">♨</span><b>92°C</b><small>COOLANT</small></div>
-              <div><span class="stat-icon">◉</span><b>3.8 bar</b><small>OIL PRESS.</small></div>
+              <div><span class="stat-icon">♨</span><b id="coolantTemp">92°C</b><small>COOLANT</small></div>
+              <div><span class="stat-icon">◉</span><b id="oilPressure">3.8 bar</b><small>OIL PRESS.</small></div>
             </div>
-            <div class="odometer">ODO <b>000 158</b> km</div>
+            <div class="odometer">ODO <b id="odometer">000 158.0</b> km</div>
           </div>
 
           <div class="gauge-wrap">
@@ -69,7 +69,7 @@
             <div class="gauge-name">TACHOMETER</div>
           </div>
         </div>
-        <div class="cluster-bottom"><span>BATTERY <b>14.2 V</b></span><span>COOLANT <b>92 °C</b></span><span>OIL <b>3.8 bar</b></span><span id="driveState">READY</span></div>
+        <div class="cluster-bottom"><span>ENGINE <b id="engineTemp">88 °C</b></span><span>OIL TEMP <b id="oilTemp">94 °C</b></span><span>OIL <b id="oilPressureSmall">3.8 bar</b></span><span id="driveState">READY</span></div>
       </section>
 
       <aside class="right-stack">
@@ -110,6 +110,7 @@
           <div class="clutch-bar"><div class="bite-zone"></div><div class="clutch-indicator" id="clutchIndicator"></div></div>
           <div class="clutch-labels"><span>RELEASED</span><b id="clutchStatus">CLUTCH OUT</b><span>PRESSED</span></div>
           <div class="bite-message" id="biteMessage">Biting point zone is highlighted in green.</div>
+          <div class="warning-message hidden" id="engineWarning">ENGINE PROTECTION ACTIVE</div>
         </section>
       </aside>
 
@@ -137,7 +138,7 @@
         </div>
 
         <div class="shifter-section">
-          <div class="section-title"><span>MANUAL SHIFTER</span><span class="section-tag">7-SPEED H-PATTERN</span></div>
+          <div class="section-title"><span>MANUAL SHIFTER</span><span class="section-tag" id="shifterPattern">7-SPEED H-PATTERN</span></div>
           <div class="shifter-frame" id="shifterFrame">
             <div class="shift-rails" id="shiftRails"></div>
             <div class="gear-grid" id="gearGrid"></div>
