@@ -1,128 +1,166 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#090b0f">
-<title>Manual Cockpit</title>
-<link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080a0e">
+  <title>Manual Cockpit — Driving Simulator</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="cockpit">
-  <header class="top">
-    <div class="brand"><span class="brand-mark">M</span><div><b>MANUAL</b><small>COCKPIT SIMULATOR</small></div></div>
-    <div class="top-readouts"><span id="clock">--:--</span><span>SIMULATION MODE</span><span class="live-dot">● LIVE</span></div>
-    <button id="settingsOpen" class="gear-icon" aria-label="Settings">⚙</button>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand"><div class="brand-emblem">M</div><div><strong>MANUAL COCKPIT</strong><small>DRIVING SIMULATOR</small></div></div>
+    <div class="top-status"><span class="status-dot"></span> SYSTEM ONLINE <span class="top-divider"></span><span id="clock">--:--</span><span class="top-divider"></span><span>SIMULATION</span></div>
+    <button class="settings-button" id="openSettings" aria-label="Settings">⚙</button>
   </header>
 
-  <main class="layout">
-    <section class="instrument-cluster">
-      <div class="cluster-top"><span>INSTRUMENT PANEL</span><span id="driveState">IGNITION ON</span></div>
-      <div class="gauges">
-        <div class="gauge-wrap">
-          <svg class="gauge" viewBox="0 0 300 300" aria-label="Speedometer">
-            <defs><linearGradient id="rim" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#f8f8f8"/><stop offset=".35" stop-color="#535a64"/><stop offset=".7" stop-color="#171b22"/><stop offset="1" stop-color="#aeb5bf"/></linearGradient></defs>
-            <circle cx="150" cy="150" r="143" fill="#050608" stroke="url(#rim)" stroke-width="7"/>
-            <circle cx="150" cy="150" r="132" fill="#080a0d" stroke="#272d36" stroke-width="2"/>
-            <g id="speedTicks"></g>
-            <g id="speedLabels"></g>
-            <text x="150" y="215" class="gauge-unit">km/h</text>
-            <line id="speedNeedle" x1="150" y1="158" x2="150" y2="39" class="needle"/>
-            <circle cx="150" cy="150" r="13" class="hub"/>
-            <circle cx="150" cy="150" r="5" fill="#e7eaf0"/>
-          </svg>
-          <div class="gauge-caption">SPEEDOMETER</div>
-        </div>
-        <div class="centre-display">
-          <div class="ambient"><span id="timeRead">12:00</span><span>18.5°C</span></div>
-          <div class="digital-speed"><strong id="digitalSpeed">0</strong><small>km/h</small></div>
-          <div class="gear-box"><span id="gearDigital">N</span></div>
-          <div class="centre-stats"><span>🌡 <b>92°C</b></span><span>◉ <b>3.8 bar</b></span></div>
-          <div class="odo">ODO <b>000 158</b> km</div>
-        </div>
-        <div class="gauge-wrap">
-          <svg class="gauge" viewBox="0 0 300 300" aria-label="Tachometer">
-            <circle cx="150" cy="150" r="143" fill="#050608" stroke="url(#rim)" stroke-width="7"/>
-            <circle cx="150" cy="150" r="132" fill="#080a0d" stroke="#272d36" stroke-width="2"/>
-            <g id="rpmTicks"></g>
-            <g id="rpmLabels"></g>
-            <text x="150" y="215" class="gauge-unit">RPM × 1000</text>
-            <line id="rpmNeedle" x1="150" y1="158" x2="150" y2="39" class="needle"/>
-            <circle cx="150" cy="150" r="13" class="hub"/><circle cx="150" cy="150" r="5" fill="#e7eaf0"/>
-          </svg>
-          <div class="gauge-caption">TACHOMETER</div>
-        </div>
-      </div>
-      <div class="cluster-footer"><span>● COOLANT <b>92°C</b></span><span>OIL PRESSURE <b>3.8 bar</b></span><span>BATTERY <b>14.2 V</b></span></div>
-    </section>
+  <div class="main-layout">
+    <nav class="side-nav">
+      <button class="nav-item active" data-tab="drive"><span>◉</span>Drive</button>
+      <button class="nav-item" data-tab="engine"><span>⌁</span>Engine</button>
+      <button class="nav-item" data-tab="settings"><span>⚙</span>Settings</button>
+      <div class="nav-bottom">V1.0<br><small>COCKPIT</small></div>
+    </nav>
 
-    <aside class="right-column">
-      <section class="panel engine-panel">
-        <div class="panel-heading"><span>ENGINE PROFILE</span><span class="tiny-status">CONFIG</span></div>
-        <select id="profile">
-          <option value="daily">Standard · 2.0L Inline-4</option>
-          <option value="diesel">Touring · 3.0L Inline-6 Turbo Diesel</option>
-          <option value="v8">Sport · 4.0L V8 Turbocharged</option>
-          <option value="custom">Custom engine builder</option>
-        </select>
-        <div id="builder" class="builder hidden">
-          <div class="builder-grid">
-            <label>Layout<select id="layout"><option>V</option><option>W</option><option>Boxer</option><option>Inline</option></select></label>
-            <label>Cylinders<select id="cylinders"><option>4</option><option>6</option><option selected>8</option><option>10</option><option>12</option><option>14</option></select></label>
-            <label>Gearbox<select id="speeds"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option selected>7</option><option>8</option><option>9</option></select></label>
-            <label>Fuel<select id="fuel"><option>Petrol</option><option>Diesel</option><option>Ethanol</option><option>Methanol</option><option>LPG</option><option>CNG</option></select></label>
-            <label class="wide">Induction<select id="induction"><option>Naturally aspirated</option><option selected>Turbocharged</option><option>Twin-turbocharged</option><option>Supercharged</option></select></label>
+    <main class="dashboard">
+      <section class="cluster panel">
+        <div class="panel-topline"><span>INSTRUMENT CLUSTER</span><span class="ignition"><i></i> IGNITION ON</span></div>
+        <div class="cluster-grid">
+          <div class="gauge-wrap">
+            <svg id="speedGauge" viewBox="0 0 320 320" role="img" aria-label="Speedometer">
+              <defs>
+                <linearGradient id="metalRim" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0f2f5"/><stop offset=".25" stop-color="#545b66"/><stop offset=".55" stop-color="#171b22"/><stop offset=".82" stop-color="#9da5b0"/><stop offset="1" stop-color="#343a43"/></linearGradient>
+                <radialGradient id="dial"><stop stop-color="#141920"/><stop offset=".72" stop-color="#080a0e"/><stop offset="1" stop-color="#030405"/></radialGradient>
+                <filter id="needleGlow"><feGaussianBlur stdDeviation="2.4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              </defs>
+              <circle cx="160" cy="160" r="153" fill="#030405" stroke="url(#metalRim)" stroke-width="7"/>
+              <circle cx="160" cy="160" r="143" fill="url(#dial)" stroke="#303741" stroke-width="2"/>
+              <g id="speedTicks"></g><g id="speedNumbers"></g>
+              <text x="160" y="235" class="dial-unit">km/h</text>
+              <g id="speedNeedle" class="needle-group"><path d="M155 166 L160 48 L165 166 Z" class="needle-shape"/><circle cx="160" cy="160" r="14" class="needle-hub"/></g>
+              <circle cx="160" cy="160" r="5" fill="#e9edf3"/>
+            </svg>
+            <div class="gauge-name">SPEEDOMETER</div>
           </div>
-          <div class="builder-result" id="builderResult">V8 · Turbocharged · Petrol · 7-speed</div>
-        </div>
-        <div class="engine-spec"><div class="engine-art" id="engineArt">I4</div><div><b id="engineTitle">2.0L Inline-4</b><small id="engineSubtitle">Naturally aspirated · Petrol</small><small id="engineGearbox">6-speed manual</small></div></div>
-      </section>
-      <section class="panel telemetry">
-        <div class="panel-heading">DRIVE TELEMETRY</div>
-        <div class="tele-row"><span>GEAR</span><b id="teleGear">N</b></div>
-        <div class="tele-row"><span>VEHICLE SPEED</span><b><span id="teleSpeed">0</span> km/h</b></div>
-        <div class="tele-row"><span>ENGINE RPM</span><b><span id="teleRpm">850</span> rpm</b></div>
-        <div class="tele-row"><span>TORQUE (EST.)</span><b id="teleTorque">190 Nm</b></div>
-        <div class="tele-row"><span>POWER (EST.)</span><b id="telePower">— hp</b></div>
-      </section>
-      <section class="panel clutch-panel">
-        <div class="panel-heading">CLUTCH FEEDBACK</div>
-        <div class="clutch-meter"><div class="clutch-zone"></div><div id="clutchMarker"></div></div>
-        <div class="clutch-labels"><span>0%</span><b id="clutchFeedback">CLUTCH RELEASED</b><span>100%</span></div>
-        <div id="biteText" class="bite-text">Biting point zone: approximately 40–55%</div>
-      </section>
-    </aside>
 
-    <section class="lower-console">
-      <div class="pedal-area">
-        <div class="console-title"><span>FOOT CONTROLS</span><small>DRAG PEDALS UP / DOWN</small></div>
-        <div class="pedal-row">
-          <div class="pedal-control" data-pedal="clutch"><div class="pedal-track"><div class="pedal-metal"><i></i><i></i><i></i></div></div><b>CLUTCH</b><span id="clutchValue">0%</span></div>
-          <div class="pedal-control" data-pedal="brake"><div class="pedal-track"><div class="pedal-metal"><i></i><i></i><i></i></div></div><b>BRAKE</b><span id="brakeValue">0%</span></div>
-          <div class="pedal-control" data-pedal="gas"><div class="pedal-track"><div class="pedal-metal"><i></i><i></i><i></i></div></div><b>ACCELERATOR</b><span id="gasValue">0%</span></div>
+          <div class="centre-info">
+            <div class="ambient-row"><span id="dashClock">20:36</span><span>18.5 °C</span></div>
+            <div class="digital-speed"><strong id="digitalSpeed">0</strong><span>km/h</span></div>
+            <div class="current-gear" id="currentGear">N</div>
+            <div class="gear-caption">CURRENT GEAR</div>
+            <div class="vehicle-stats">
+              <div><span class="stat-icon">♨</span><b>92°C</b><small>COOLANT</small></div>
+              <div><span class="stat-icon">◉</span><b>3.8 bar</b><small>OIL PRESS.</small></div>
+            </div>
+            <div class="odometer">ODO <b>000 158</b> km</div>
+          </div>
+
+          <div class="gauge-wrap">
+            <svg id="rpmGauge" viewBox="0 0 320 320" role="img" aria-label="Tachometer">
+              <circle cx="160" cy="160" r="153" fill="#030405" stroke="url(#metalRim)" stroke-width="7"/>
+              <circle cx="160" cy="160" r="143" fill="url(#dial)" stroke="#303741" stroke-width="2"/>
+              <g id="rpmTicks"></g><g id="rpmNumbers"></g>
+              <path d="M232 71 A125 125 0 0 1 280 160" fill="none" stroke="#d92835" stroke-width="6" stroke-linecap="round" opacity=".8"/>
+              <text x="160" y="235" class="dial-unit">RPM × 1000</text>
+              <g id="rpmNeedle" class="needle-group"><path d="M155 166 L160 48 L165 166 Z" class="needle-shape"/><circle cx="160" cy="160" r="14" class="needle-hub"/></g>
+              <circle cx="160" cy="160" r="5" fill="#e9edf3"/>
+            </svg>
+            <div class="gauge-name">TACHOMETER</div>
+          </div>
         </div>
-      </div>
-      <div class="shifter-area">
-        <div class="console-title"><span>MANUAL GEAR LEVER</span><small>DRAG KNOB INTO GATE</small></div>
-        <div class="shifter-board" id="shifterBoard">
-          <svg id="shiftGate" viewBox="0 0 260 190" aria-label="Manual H pattern">
-            <path id="gatePath" d="M66 28 V162 M130 28 V162 M194 28 V162 M66 60 H194 M66 128 H194" />
-            <g id="gateSlots"></g>
-          </svg>
-          <div id="shiftKnob" class="shift-knob" role="slider" aria-label="Gear lever" tabindex="0"><div></div></div>
-          <div class="shifter-hint" id="shifterHint">N · Neutral</div>
+        <div class="cluster-bottom"><span>BATTERY <b>14.2 V</b></span><span>COOLANT <b>92 °C</b></span><span>OIL <b>3.8 bar</b></span><span id="driveState">READY</span></div>
+      </section>
+
+      <aside class="right-stack">
+        <section class="panel engine-panel" id="enginePanel">
+          <div class="section-title"><span>ENGINE PROFILE</span><span class="section-tag">POWERTRAIN</span></div>
+          <div class="profile-tabs">
+            <button class="profile-tab active" data-profile="standard">STANDARD</button>
+            <button class="profile-tab" data-profile="sport">SPORT</button>
+            <button class="profile-tab" data-profile="custom">CUSTOM</button>
+          </div>
+          <div class="engine-card">
+            <div class="engine-illustration" id="engineIllustration"><span>V8</span><i></i><i></i><i></i></div>
+            <div class="engine-copy"><strong id="engineName">2.0L Inline-4</strong><span id="engineInduction">Naturally aspirated</span><span id="engineFuel">Petrol · 95 RON</span><small id="engineGears">6-speed manual</small></div>
+          </div>
+          <div class="custom-builder hidden" id="customBuilder">
+            <div class="builder-grid">
+              <label>CYLINDER LAYOUT<select id="layout"><option>V</option><option>W</option><option>Boxer</option><option>Inline</option></select></label>
+              <label>CYLINDERS<select id="cylinders"><option>4</option><option>6</option><option selected>8</option><option>10</option><option>12</option><option>14</option></select></label>
+              <label>GEARBOX<select id="gearCount"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option selected>7</option><option>8</option><option>9</option></select></label>
+              <label>FUEL TYPE<select id="fuel"><option>Petrol</option><option>Diesel</option><option>Ethanol</option><option>Methanol</option><option>LPG</option><option>CNG</option></select></label>
+              <label class="wide">INDUCTION<select id="induction"><option>Naturally aspirated</option><option>Turbocharged</option><option>Twin-turbocharged</option><option>Supercharged</option></select></label>
+            </div>
+            <div class="builder-summary" id="builderSummary">V8 · Turbocharged · Petrol · 7-speed</div>
+          </div>
+        </section>
+
+        <section class="panel telemetry-panel">
+          <div class="section-title"><span>LIVE TELEMETRY</span><span class="section-tag">VEHICLE DATA</span></div>
+          <div class="telemetry-row"><span>TRANSMISSION</span><b id="teleGear">N</b></div>
+          <div class="telemetry-row"><span>VEHICLE SPEED</span><b><span id="teleSpeed">0</span> km/h</b></div>
+          <div class="telemetry-row"><span>ENGINE SPEED</span><b><span id="teleRpm">850</span> rpm</b></div>
+          <div class="telemetry-row"><span>TORQUE (EST.)</span><b id="teleTorque">190 Nm</b></div>
+          <div class="telemetry-row"><span>POWER (EST.)</span><b id="telePower">— hp</b></div>
+        </section>
+
+        <section class="panel clutch-panel">
+          <div class="section-title"><span>CLUTCH POSITION</span><span class="section-tag">FEEDBACK</span></div>
+          <div class="clutch-bar"><div class="bite-zone"></div><div class="clutch-indicator" id="clutchIndicator"></div></div>
+          <div class="clutch-labels"><span>RELEASED</span><b id="clutchStatus">CLUTCH OUT</b><span>PRESSED</span></div>
+          <div class="bite-message" id="biteMessage">Biting point zone is highlighted in green.</div>
+        </section>
+      </aside>
+
+      <section class="panel controls-panel">
+        <div class="pedals-section">
+          <div class="section-title"><span>FOOT PEDALS</span><span class="section-tag">TOUCH + DRAG VERTICALLY</span></div>
+          <div class="pedal-bank">
+            <div class="pedal-unit" data-pedal="clutch">
+              <div class="pedal-label"><b>CLUTCH</b><span id="clutchValue">0%</span></div>
+              <div class="pedal-well"><div class="pedal-arm"></div><div class="pedal-plate"><i></i><i></i><i></i><i></i></div></div>
+              <div class="pedal-scale"><span>UP</span><span>DOWN</span></div>
+            </div>
+            <div class="pedal-unit" data-pedal="brake">
+              <div class="pedal-label"><b>BRAKE</b><span id="brakeValue">0%</span></div>
+              <div class="pedal-well"><div class="pedal-arm"></div><div class="pedal-plate"><i></i><i></i><i></i><i></i></div></div>
+              <div class="pedal-scale"><span>UP</span><span>DOWN</span></div>
+            </div>
+            <div class="pedal-unit" data-pedal="gas">
+              <div class="pedal-label"><b>ACCELERATOR</b><span id="gasValue">0%</span></div>
+              <div class="pedal-well"><div class="pedal-arm"></div><div class="pedal-plate"><i></i><i></i><i></i><i></i></div></div>
+              <div class="pedal-scale"><span>UP</span><span>DOWN</span></div>
+            </div>
+          </div>
+          <div class="pedal-help">Drag a pedal downward to press it. Release to return it upward.</div>
         </div>
-      </div>
-    </section>
-  </main>
-  <footer><span>MANUAL COCKPIT · WEB SIMULATOR</span><button id="reset">RESET VEHICLE</button><button id="settingsOpen2">SETTINGS</button></footer>
+
+        <div class="shifter-section">
+          <div class="section-title"><span>MANUAL SHIFTER</span><span class="section-tag">7-SPEED H-PATTERN</span></div>
+          <div class="shifter-frame" id="shifterFrame">
+            <div class="shift-rails" id="shiftRails"></div>
+            <div class="gear-grid" id="gearGrid"></div>
+            <div class="neutral-line"></div>
+            <div class="shifter-stick" id="shifterStick" role="slider" aria-label="Manual gear lever" tabindex="0">
+              <div class="stick-shaft"></div><div class="shift-ball"><span id="ballGear">N</span></div>
+            </div>
+          </div>
+          <div class="shifter-bottom"><span id="shifterInstruction">N · Neutral — move lever left, then forward for 1st.</span><span class="clutch-required">CLUTCH REQUIRED</span></div>
+          <div class="shifter-controls hidden" id="buttonShifter"><button id="gearDown">− DOWN</button><b id="buttonGear">N</b><button id="gearUp">UP +</button></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <footer><span>MANUAL COCKPIT SIMULATOR</span><span>Interactive browser simulation · Not connected to a real vehicle</span><button id="reset">RESET</button></footer>
 </div>
 
-<dialog id="settings">
-  <div class="modal-head"><h2>Settings</h2><button id="settingsClose">✕</button></div>
-  <label class="setting-row"><span><b>Use thumb buttons instead of H-pattern</b><small>Alternative gear controls for smaller screens.</small></span><input id="buttonMode" type="checkbox"></label>
-  <div id="buttonGearControls" class="button-gears hidden"><button id="down">− DOWN</button><b id="buttonGear">N</b><button id="up">UP +</button></div>
-  <p class="fineprint">This is a browser-based learning simulator. Controls do not operate a real vehicle.</p>
+<dialog id="settingsDialog">
+  <div class="dialog-heading"><h2>Settings</h2><button id="closeSettings">✕</button></div>
+  <label class="setting-line"><span><b>Use up/down gear buttons</b><small>Replace the physical H-pattern lever with thumb buttons.</small></span><input type="checkbox" id="buttonMode"></label>
+  <label class="setting-line"><span><b>Show driving hints</b><small>Display clutch and gear-selection instructions.</small></span><input type="checkbox" id="hintsMode" checked></label>
+  <p class="settings-note">Touch controls are designed for landscape tablet use. This is a simulation, not a real vehicle interface.</p>
 </dialog>
 <script src="app.js"></script>
-</body></html>
+</body>
+</html>

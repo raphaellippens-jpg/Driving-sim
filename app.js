@@ -1,79 +1,221 @@
-const $=id=>document.getElementById(id);
-const profiles={
- daily:{title:"2.0L Inline-4",sub:"Naturally aspirated · Petrol",speeds:6,torque:190,idle:850,redline:6500,ratio:1,induction:"Naturally aspirated",fuel:"Petrol",cyl:4,layout:"Inline"},
- diesel:{title:"3.0L Inline-6",sub:"Turbocharged · Diesel",speeds:8,torque:520,idle:750,redline:4800,ratio:1.3,induction:"Turbocharged",fuel:"Diesel",cyl:6,layout:"Inline"},
- v8:{title:"4.0L V8",sub:"Turbocharged · Petrol (98 RON)",speeds:7,torque:650,idle:850,redline:8000,ratio:1.65,induction:"Turbocharged",fuel:"Petrol",cyl:8,layout:"V"}
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const profiles = {
+  standard:{name:"2.0L Inline-4",layout:"Inline",cyl:4,induction:"Naturally aspirated",fuel:"Petrol · 95 RON",fuelType:"Petrol",gears:6,torque:190,idle:850,redline:6500,boost:1,art:"I4"},
+  sport:{name:"4.0L V8",layout:"V",cyl:8,induction:"Turbocharged",fuel:"Petrol · 98 RON",fuelType:"Petrol",gears:7,torque:650,idle:850,redline:8000,boost:1.6,art:"V8"}
 };
-let engine={...profiles.daily},gear=-1,speed=0,rpm=850,pedals={clutch:0,brake:0,gas:0},dragPedal=null,dragShifter=false;
-const positions={1:[.254,.315],2:[.254,.74],3:[.5,.315],4:[.5,.74],5:[.746,.315],6:[.746,.74],7:[.93,.315],8:[.93,.74],9:[.07,.315],R:[.07,.74],N:[.5,.52]};
-function makeGauge(ticksId,labelsId,max,step,redFrom){
- const ticks=$(ticksId),labels=$(labelsId);ticks.innerHTML="";labels.innerHTML="";
- for(let v=0;v<=max;v+=step){
-  const a=(-135+270*v/max)*Math.PI/180,r1=119,r2=v% (step*2)===0?105:112;
-  const x1=150+Math.cos(a)*r1,y1=150+Math.sin(a)*r1,x2=150+Math.cos(a)*r2,y2=150+Math.sin(a)*r2;
-  const line=document.createElementNS("http://www.w3.org/2000/svg","line");
-  line.setAttribute("x1",x1);line.setAttribute("y1",y1);line.setAttribute("x2",x2);line.setAttribute("y2",y2);line.setAttribute("class","tick"+(v>=redFrom?" red":"")+(v% (step*2)===0?" major":""));ticks.appendChild(line);
-  if(v%(step*2)===0){const tx=150+Math.cos(a)*88,ty=150+Math.sin(a)*88+5;const t=document.createElementNS("http://www.w3.org/2000/svg","text");t.setAttribute("x",tx);t.setAttribute("y",ty);t.setAttribute("class","gauge-number");t.textContent=String(v);labels.appendChild(t);}
+let engine={...profiles.standard}, gear=-1, speed=0, rpm=850;
+let pedalValues={clutch:0,brake:0,gas:0}, activePedal=null, activePointer=null, draggingShifter=false;
+let shiftPositions = {};
+const gearLabel = () => gear===-1 ? "N" : gear===0 ? "R" : String(gear);
+const maxGear = () => engine.gears;
+
+function svgEl(tag,attrs={},textValue=""){const el=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v));if(textValue)el.textContent=textValue;return el;}
+function drawGauge(tickId,labelId,max,step,redFrom){
+ const ticks=$(tickId),labels=$(labelId);ticks.replaceChildren();labels.replaceChildren();
+ for(let value=0;value<=max+0.001;value+=step){
+  const angle=(135+270*value/max)*Math.PI/180;
+  const major=Math.abs(value/step%2)<.01;
+  const rOuter=133,rInner=major?116:123;
+  const x1=160+Math.cos(angle)*rOuter,y1=160+Math.sin(angle)*rOuter;
+  const x2=160+Math.cos(angle)*rInner,y2=160+Math.sin(angle)*rInner;
+  ticks.appendChild(svgEl("line",{x1,y1,x2,y2,class:"gauge-tick"+(major?" major":"")+(value>=redFrom?" red":"")}));
+  if(major){const tx=160+Math.cos(angle)*96,ty=160+Math.sin(angle)*96+5;labels.appendChild(svgEl("text",{x:tx,y:ty,class:"gauge-number"},String(Math.round(value))));}
  }
 }
-makeGauge("speedTicks","speedLabels",320,20,280);makeGauge("rpmTicks","rpmLabels",9,1,7);
-function gearLabel(){return gear===-1?"N":gear===0?"R":String(gear)}
-function updateGear(){const g=gearLabel();["gearDigital","teleGear","buttonGear"].forEach(id=>$(id).textContent=g);$("shifterHint").textContent=g==="N"?"N · Neutral":g==="R"?"R · Reverse":`${g} · ${g}${g==="1"?"st":g==="2"?"nd":g==="3"?"rd":"th"} gear`;positionKnob();}
-function maxForward(){return engine.speeds}
-function selectGear(g){
- if(g < -1 || g>maxForward())return;
- if(g!==gear&&pedals.clutch<75){$("shifterHint").textContent="Press clutch 75%+ to change gear";positionKnob();return;}
- if(g===0&&speed>2){$("shifterHint").textContent="Stop before selecting reverse";positionKnob();return;}
- gear=g;updateGear();
+drawGauge("speedTicks","speedNumbers",320,10,280);
+drawGauge("rpmTicks","rpmNumbers",8,0.5,6.5);
+
+function setNeedle(id,value,max){
+ const angle=-135+270*Math.max(0,Math.min(1,value/max));
+ $(id).style.transform=`rotate(${angle}deg)`;
 }
-function currentPosition(){return positions[gear===-1?"N":gear===0?"R":gear]||positions.N}
-function positionKnob(){const p=currentPosition();$("shiftKnob").style.left=`calc(${p[0]*100}% - 22px)`;$("shiftKnob").style.top=`calc(${p[1]*100}% - 22px)`;}
-function updatePedal(id,v){v=Math.max(0,Math.min(100,v));pedals[id]=v;$(`${id}Value`).textContent=Math.round(v)+"%";const el=document.querySelector(`[data-pedal="${id}"] .pedal-metal`);el.style.top=`${100-65-(v*.72)}%`;if(id==="clutch"){$("clutchMarker").style.left=v+"%";$("clutchFeedback").textContent=v>=40&&v<=55?"BITING POINT":v>55?"CLUTCH PRESSED":v>0?"CLUTCH PARTLY RELEASED":"CLUTCH RELEASED";$("biteText").textContent=v>=40&&v<=55?"● Biting point reached": "Biting point zone: approximately 40–55%";}}
-document.querySelectorAll(".pedal-control").forEach(card=>{
- const id=card.dataset.pedal;
- const move=e=>{if(!dragPedal||dragPedal!==id)return;const r=card.querySelector(".pedal-track").getBoundingClientRect();const val=(r.bottom-e.clientY)/r.height*100;updatePedal(id,val);};
- card.addEventListener("pointerdown",e=>{dragPedal=id;card.setPointerCapture(e.pointerId);move(e);});
- card.addEventListener("pointermove",move);
- card.addEventListener("pointerup",()=>dragPedal=null);
- card.addEventListener("pointercancel",()=>dragPedal=null);
+function updatePedal(id,value){
+ value=Math.max(0,Math.min(100,value));
+ pedalValues[id]=value;
+ $(id+"Value").textContent=Math.round(value)+"%";
+ const plate=document.querySelector(`[data-pedal="${id}"] .pedal-plate`);
+ const arm=document.querySelector(`[data-pedal="${id}"] .pedal-arm`);
+ // A downward thumb movement presses the pedal; releasing the pointer returns it to rest.
+ plate.style.top=`${8+value*.72}px`;
+ arm.style.transform=`scaleY(${1+value*.003})`;
+ if(id==="clutch"){
+  $("clutchIndicator").style.left=value+"%";
+  const inBite=value>=40&&value<=55;
+  $("clutchStatus").textContent=inBite?"BITING POINT":value>55?"CLUTCH PRESSED":value>0?"PARTIALLY RELEASED":"CLUTCH OUT";
+  $("biteMessage").textContent=inBite?"● Biting point reached — friction zone active.":"Biting point zone: approximately 40–55% pedal travel.";
+ }
+}
+function pedalFromPointer(card,e){
+ const well=card.querySelector(".pedal-well"),r=well.getBoundingClientRect();
+ const value=((e.clientY-r.top)/r.height)*100;
+ updatePedal(card.dataset.pedal,value);
+}
+document.querySelectorAll(".pedal-unit").forEach(card=>{
+ card.addEventListener("pointerdown",e=>{
+  activePedal=card;activePointer=e.pointerId;card.setPointerCapture(e.pointerId);pedalFromPointer(card,e);
+ });
+ card.addEventListener("pointermove",e=>{if(activePedal===card&&activePointer===e.pointerId)pedalFromPointer(card,e);});
+ const release=e=>{if(activePedal===card&&activePointer===e.pointerId){updatePedal(card.dataset.pedal,0);activePedal=null;activePointer=null;}};
+ card.addEventListener("pointerup",release);card.addEventListener("pointercancel",release);card.addEventListener("lostpointercapture",()=>{if(activePedal===card){updatePedal(card.dataset.pedal,0);activePedal=null;activePointer=null;}});
 });
-function knobMove(e){
- const board=$("shifterBoard")||$("shiftGate").parentElement;
- const r=board.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
- let nearest="N",dist=Infinity;
- for(const [k,p] of Object.entries(positions)){if(k!=="N"&&Number(k)>maxForward())continue;const d=Math.hypot((p[0]-x)*1.1,p[1]-y);if(d<dist){dist=d;nearest=k;}}
- if(dist<.25){const g=nearest==="N"?-1:nearest==="R"?0:Number(nearest);selectGear(g);}
+
+function buildGate(){
+ const frame=$("shifterFrame"),rails=$("shiftRails"),grid=$("gearGrid");
+ rails.replaceChildren();grid.replaceChildren();
+ const count=engine.gears, columns=Math.ceil(count/2);
+ // The H gate uses pairs: 1/2, 3/4, 5/6, 7/8, 9/R. The final lower slot is reverse.
+ const totalCols=Math.max(3,columns);
+ grid.style.gridTemplateColumns=`repeat(${totalCols},1fr)`;
+ const width=100/totalCols;
+ shiftPositions={N:{x:50,y:50}};
+ for(let col=0;col<totalCols;col++){
+   const forward=col*2+1,back=col*2+2;
+   const topSlot=forward<=count?String(forward):null;
+   const bottomSlot=back<=count?String(back):(col===columns-1?"R":null);
+   const top=document.createElement("div");top.className="gear-slot"+(!topSlot?" empty":"");top.textContent=topSlot||"";
+   const bottom=document.createElement("div");bottom.className="gear-slot bottom"+(!bottomSlot?" empty":"");bottom.textContent=bottomSlot||"";
+   grid.append(top,bottom);
+   const x=(col+.5)*width;
+   if(topSlot)shiftPositions[topSlot]={x,y:24};
+   if(bottomSlot)shiftPositions[bottomSlot]={x,y:76};
+ }
+ const svg=svgEl("svg",{viewBox:"0 0 400 196",preserveAspectRatio:"none"});
+ const path=[];
+ for(let col=0;col<totalCols;col++){
+  const x=(col+.5)*400/totalCols;
+  path.push(`M ${x} 24 V 172`);
+  if(col<totalCols-1)path.push(`M ${x} 98 H ${(col+1.5)*400/totalCols}`);
+ }
+ svg.appendChild(svgEl("path",{d:path.join(" "),class:"rail-path"}));
+ rails.appendChild(svg);
+ $("shifterFrame").style.setProperty("--cols",totalCols);
+ positionShifter();
 }
-$("shiftKnob").addEventListener("pointerdown",e=>{dragShifter=true;$("shiftKnob").setPointerCapture(e.pointerId);});
-$("shiftKnob").addEventListener("pointermove",e=>{if(dragShifter)knobMove(e);});
-$("shiftKnob").addEventListener("pointerup",()=>{dragShifter=false;positionKnob();});
-$("shiftKnob").addEventListener("pointercancel",()=>{dragShifter=false;positionKnob();});
-$("shiftKnob").addEventListener("keydown",e=>{if(e.key==="ArrowUp")selectGear(Math.min(maxForward(),gear+1));if(e.key==="ArrowDown")selectGear(Math.max(-1,gear-1));});
-function setEngine(e){engine={...e};$("engineTitle").textContent=engine.title;$("engineSubtitle").textContent=engine.sub;$("engineGearbox").textContent=engine.speeds+"-speed manual";$("teleTorque").textContent=engine.torque+" Nm";if(gear>engine.speeds)gear=-1;updateGear();}
-function customEngine(){
- const layout=$("layout").value,cyl=+$("cylinders").value,speeds=+$("speeds").value,fuel=$("fuel").value,induction=$("induction").value;
- const mult={"Naturally aspirated":1,"Turbocharged":1.35,"Twin-turbocharged":1.55,"Supercharged":1.4}[induction],fuelMult={Petrol:1,Diesel:1.12,Ethanol:1.05,Methanol:1.1,LPG:.9,CNG:.88}[fuel],torque=Math.round(cyl*48*mult*fuelMult),redline=fuel==="Diesel"?4800:fuel==="Methanol"?7800:7000;
- $("builderResult").textContent=`${layout} ${cyl} · ${induction} · ${fuel} · ${speeds}-speed`;
- setEngine({title:`${layout} ${cyl}-cylinder`,sub:`${induction} · ${fuel}`,speeds,torque,idle:fuel==="Diesel"?750:850,redline});
- $("engineArt").textContent=layout==="Inline"?"I"+cyl:layout==="Boxer"?"B"+cyl:layout+cyl;
+function positionShifter(){
+ const key=gear===-1?"N":gear===0?"R":String(gear);
+ const p=shiftPositions[key]||shiftPositions.N;
+ $("shifterStick").style.left=`calc(${p.x}% - 26px)`;
+ $("shifterStick").style.top=`calc(${p.y}% - 39px)`;
+ $("ballGear").textContent=key;
 }
-$("profile").addEventListener("change",()=>{const v=$("profile").value;$("builder").classList.toggle("hidden",v!=="custom");if(v==="custom")customEngine();else{$("engineArt").textContent=v==="v8"?"V8":v==="diesel"?"I6":"I4";setEngine(profiles[v]);}});
-["layout","cylinders","speeds","fuel","induction"].forEach(id=>$(id).addEventListener("change",customEngine));
-$("settingsOpen").onclick=$("settingsOpen2").onclick=()=>$("settings").showModal();$("settingsClose").onclick=()=>$("settings").close();
-$("buttonMode").addEventListener("change",e=>$("buttonGearControls").classList.toggle("hidden",!e.target.checked));
-$("up").onclick=()=>selectGear(Math.min(maxForward(),gear+1));$("down").onclick=()=>selectGear(Math.max(-1,gear-1));
-$("reset").onclick=()=>{speed=0;rpm=engine.idle;gear=-1;Object.keys(pedals).forEach(k=>updatePedal(k,0));updateGear();};
-function tick(){
- const dt=.05,c=pedals.clutch/100,b=pedals.brake/100,t=pedals.gas/100;
- let drive=gear>0?t*(engine.torque/190)*(.9+2.6/gear)*(1-c)*engine.ratio:gear===0?-t*1.1*(1-c):0;
- speed=Math.max(0,Math.min(320,speed+(drive-b*8-.035-speed*.008)*dt*2.6));
- const ratio=gear>0?Math.max(.55,3.7*Math.pow(.79,gear-1)):0;
- rpm=gear>0&&c<.95?Math.max(engine.idle,Math.min(engine.redline,(engine.idle+speed*ratio*30)*(1-c)+(engine.idle+t*(engine.redline-engine.idle)*.8)*c)):Math.max(engine.idle,Math.min(engine.redline,engine.idle+t*(engine.redline-engine.idle)*.8));
- const speedAngle=-45+270*Math.min(speed/320,1),rpmAngle=-45+270*Math.min(rpm/engine.redline,1);
- $("speedNeedle").style.transform=`rotate(${speedAngle}deg)`;$("rpmNeedle").style.transform=`rotate(${rpmAngle}deg)`;
- $("digitalSpeed").textContent=Math.round(speed);$("teleSpeed").textContent=Math.round(speed);$("teleRpm").textContent=Math.round(rpm).toLocaleString();
- const hp=Math.round(engine.torque*rpm/7127);$("telePower").textContent=hp+" hp";
- $("driveState").textContent=speed>1?"VEHICLE MOVING":pedals.gas>5?"ENGINE RUNNING":"IGNITION ON";
+function nearestGate(clientX,clientY){
+ const rect=$("shifterFrame").getBoundingClientRect();
+ const x=(clientX-rect.left)/rect.width*100,y=(clientY-rect.top)/rect.height*100;
+ let best="N",bestDist=Infinity;
+ for(const [key,p] of Object.entries(shiftPositions)){
+  const dx=(p.x-x)*.85,dy=(p.y-y)*.72,d=Math.hypot(dx,dy);
+  if(d<bestDist){bestDist=d;best=key;}
+ }
+ return bestDist<46?best:null;
 }
-function clock(){const d=new Date();$("clock").textContent=d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});$("timeRead").textContent=$("clock").textContent;}
-setEngine(engine);updateGear();clock();setInterval(clock,1000);setInterval(tick,50);
+function setGear(next){
+ if(next===gear)return true;
+ if(pedalValues.clutch<75){$("shifterInstruction").textContent="Press the clutch at least 75% to move the gear lever.";positionShifter();return false;}
+ if(next===0&&speed>1){$("shifterInstruction").textContent="Stop the vehicle before selecting reverse.";positionShifter();return false;}
+ if(next>0&&next>maxGear())return false;
+ gear=next;updateGearUI();return true;
+}
+function updateGearUI(){
+ const g=gearLabel();
+ $("currentGear").textContent=g;$("teleGear").textContent=g;$("buttonGear").textContent=g;
+ $("shifterInstruction").textContent=g==="N"?"N · Neutral — move the lever left/right, then forward for 1st.":g==="R"?"R · Reverse selected.":`${g} · ${ordinal(g)} gear selected.`;
+ positionShifter();
+}
+function ordinal(n){return n===1?"1st":n===2?"2nd":n===3?"3rd":n+"th";}
+$("shifterStick").addEventListener("pointerdown",e=>{
+ draggingShifter=true;$("shifterStick").classList.add("dragging");$("shifterStick").setPointerCapture(e.pointerId);
+});
+$("shifterStick").addEventListener("pointermove",e=>{
+ if(!draggingShifter)return;
+ const rect=$("shifterFrame").getBoundingClientRect();
+ const x=Math.max(0,Math.min(100,(e.clientX-rect.left)/rect.width*100));
+ const y=Math.max(0,Math.min(100,(e.clientY-rect.top)/rect.height*100));
+ $("shifterStick").style.left=`calc(${x}% - 26px)`;$("shifterStick").style.top=`calc(${y}% - 39px)`;
+});
+function finishShifter(e){
+ if(!draggingShifter)return;
+ draggingShifter=false;$("shifterStick").classList.remove("dragging");
+ const nearest=nearestGate(e.clientX,e.clientY);
+ if(nearest!==null){const next=nearest==="N"?-1:nearest==="R"?0:Number(nearest);setGear(next);}
+ else positionShifter();
+}
+$("shifterStick").addEventListener("pointerup",finishShifter);
+$("shifterStick").addEventListener("pointercancel",()=>{draggingShifter=false;$("shifterStick").classList.remove("dragging");positionShifter();});
+$("shifterStick").addEventListener("keydown",e=>{
+ if(e.key==="ArrowLeft")setGear(Math.max(-1,gear-2));
+ if(e.key==="ArrowRight")setGear(Math.min(maxGear(),gear+2));
+ if(e.key==="ArrowUp")setGear(Math.min(maxGear(),gear+1));
+ if(e.key==="ArrowDown")setGear(Math.max(-1,gear-1));
+});
+
+function applyEngine(config){
+ engine={...config};
+ $("engineName").textContent=engine.name;$("engineInduction").textContent=engine.induction;
+ $("engineFuel").textContent=engine.fuel;$("engineGears").textContent=engine.gears+"-speed manual";
+ $("engineIllustration").querySelector("span").textContent=engine.art;
+ $("teleTorque").textContent=engine.torque+" Nm";
+ if(gear>engine.gears)gear=-1;
+ buildGate();updateGearUI();
+}
+function makeCustom(){
+ const layout=$("layout").value,cyl=Number($("cylinders").value),gears=Number($("gearCount").value);
+ const fuelType=$("fuel").value,induction=$("induction").value;
+ const inductionFactor={"Naturally aspirated":1,"Turbocharged":1.35,"Twin-turbocharged":1.55,"Supercharged":1.4}[induction];
+ const fuelFactor={Petrol:1,Diesel:1.12,Ethanol:1.05,Methanol:1.1,LPG:.9,CNG:.88}[fuelType];
+ const torque=Math.round(cyl*48*inductionFactor*fuelFactor);
+ const redline=fuelType==="Diesel"?4800:fuelType==="Methanol"?7800:7000;
+ const name=`${layout} ${cyl}-cylinder`;
+ const fuel=fuelType+(fuelType==="Petrol"?" · 98 RON":"");
+ $("builderSummary").textContent=`${layout} ${cyl} · ${induction} · ${fuelType} · ${gears}-speed`;
+ applyEngine({name,art:layout==="Inline"?"I"+cyl:layout==="Boxer"?"B"+cyl:layout+cyl,induction,fuel,gears,torque,idle:fuelType==="Diesel"?750:850,redline,boost:inductionFactor});
+}
+function chooseProfile(which){
+ document.querySelectorAll(".profile-tab").forEach(b=>b.classList.toggle("active",b.dataset.profile===which));
+ $("customBuilder").classList.toggle("hidden",which!=="custom");
+ if(which==="custom"){makeCustom();return;}
+ applyEngine(profiles[which]);
+}
+document.querySelectorAll(".profile-tab").forEach(b=>b.addEventListener("click",()=>chooseProfile(b.dataset.profile)));
+["layout","cylinders","gearCount","fuel","induction"].forEach(id=>$(id).addEventListener("change",makeCustom));
+
+$("openSettings").addEventListener("click",()=>$("settingsDialog").showModal());
+$("closeSettings").addEventListener("click",()=>$("settingsDialog").close());
+document.querySelectorAll(".nav-item").forEach(btn=>btn.addEventListener("click",()=>{
+ document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b===btn));
+ const tab=btn.dataset.tab;
+ if(tab==="engine")$("enginePanel").scrollIntoView({behavior:"smooth",block:"center"});
+ else if(tab==="settings")$("settingsDialog").showModal();
+ else window.scrollTo({top:0,behavior:"smooth"});
+}));
+$("buttonMode").addEventListener("change",e=>{
+ $("buttonShifter").classList.toggle("hidden",!e.target.checked);
+ $("shifterFrame").classList.toggle("hidden",e.target.checked);
+});
+$("hintsMode").addEventListener("change",e=>{$("shifterInstruction").classList.toggle("hidden",!e.target.checked);$("biteMessage").classList.toggle("hidden",!e.target.checked);});
+$("gearUp").addEventListener("click",()=>setGear(Math.min(maxGear(),gear+1)));
+$("gearDown").addEventListener("click",()=>setGear(Math.max(-1,gear-1)));
+$("reset").addEventListener("click",()=>{
+ speed=0;rpm=engine.idle;gear=-1;Object.keys(pedalValues).forEach(id=>updatePedal(id,0));updateGearUI();
+});
+
+function simulate(){
+ const c=pedalValues.clutch/100,b=pedalValues.brake/100,t=pedalValues.gas/100;
+ const ratio=gear>0?Math.max(.55,3.8*Math.pow(.78,gear-1)):0;
+ let drive=0;
+ if(gear>0)drive=t*(engine.torque/190)*ratio*.42*(1-c)*engine.boost;
+ else if(gear===0)drive=-t*1.1*(1-c);
+ const dt=.05;
+ speed=Math.max(0,Math.min(320,speed+(drive-b*8-.035-speed*.007)*dt*2.7));
+ const linked=engine.idle+speed*ratio*30;
+ const free=engine.idle+t*(engine.redline-engine.idle)*.82;
+ rpm=gear>0&&c<.95?Math.max(engine.idle,Math.min(engine.redline,linked*(1-c)+free*c)):Math.max(engine.idle,Math.min(engine.redline,free));
+ setNeedle("speedNeedle",speed,320);setNeedle("rpmNeedle",rpm,engine.redline);
+ $("digitalSpeed").textContent=Math.round(speed);$("teleSpeed").textContent=Math.round(speed);
+ $("teleRpm").textContent=Math.round(rpm).toLocaleString();
+ $("telePower").textContent=Math.round(engine.torque*rpm/7127)+" hp";
+ $("driveState").textContent=b>0.04?"BRAKING":speed>1?"VEHICLE MOVING":t>0.04?"ENGINE REVVING":"READY";
+}
+function updateClock(){const now=new Date();const time=now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});$("clock").textContent=time;$("dashClock").textContent=time;}
+updateClock();setInterval(updateClock,1000);
+applyEngine(engine);updateGearUI();setInterval(simulate,50);
